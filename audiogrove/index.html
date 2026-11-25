@@ -1088,6 +1088,14 @@
         </div>
     </div>
 
+    <!-- MODAL: MODERATE A POST OR ACCOUNT DIRECTLY -->
+    <div id="mod-actions-modal" class="hidden fixed inset-0 z-[56] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 shadow-2xl relative">
+            <button onclick="closeModal('mod-actions-modal')" class="absolute top-4 right-4 text-slate-400 hover:text-slate-200"><i class="fa-solid fa-xmark text-lg"></i></button>
+            <div id="mod-actions-body" class="space-y-4"></div>
+        </div>
+    </div>
+
     <!-- MODAL: MESSAGES FROM MODERATORS -->
     <div id="inbox-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 hidden">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm p-6 shadow-2xl space-y-3">
@@ -1907,7 +1915,7 @@
                                 <button onclick="openReportModal('${sound.id}')" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-amber-500/20 hover:text-amber-400 text-slate-400 flex items-center justify-center text-xs transition-all" title="Report Post">
                                     <i class="fa-solid fa-flag"></i>
                                 </button>
-                                ${(isAdminRole || isModRole) ? `<button onclick="staffRemoveCaption('${sound.id}')" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-emerald-500/20 hover:text-emerald-400 text-slate-400 flex items-center justify-center text-xs transition-all" title="Remove caption (staff)"><i class="fa-solid fa-eraser"></i></button>` : ''}
+                                ${(isAdminRole || isModRole) ? `<button onclick="openModActions({soundId:'${sound.id}',userId:'${sound.user_id}'})" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-emerald-500/20 hover:text-emerald-400 text-slate-400 flex items-center justify-center text-xs transition-all" title="Moderate this post or its author"><i class="fa-solid fa-shield-halved"></i></button>` : ''}
                             `}
                             
                             <button onclick="requestDownload('${sound.id}')" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-emerald-500/20 hover:text-emerald-400 text-slate-300 flex items-center justify-center text-xs transition-all" title="Download Audio SFX">
@@ -3468,7 +3476,7 @@
                                 <button onclick="toggleLike('${s.id}')" class="h-11 px-4 rounded-xl bg-slate-800 hover:bg-rose-500/20 ${liked ? 'text-rose-500' : 'text-slate-300'} text-sm font-semibold flex items-center gap-2"><i class="fa-solid fa-heart"></i>${s.likes || 0}</button>
                                 <button onclick="requestDownload('${s.id}')" class="h-11 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold flex items-center gap-2"><i class="fa-solid fa-download"></i>Download</button>
                                 ${own ? `<button onclick="openEditModal('${s.id}')" class="h-11 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold flex items-center gap-2"><i class="fa-solid fa-pen-to-square"></i>Edit</button>` : `<button onclick="openReportModal('${s.id}')" class="h-11 px-4 rounded-xl bg-slate-800 hover:bg-amber-500/20 text-slate-300 hover:text-amber-400 text-sm font-semibold flex items-center gap-2"><i class="fa-solid fa-flag"></i>Report</button>`}
-                                ${staff && !own ? `<button onclick="staffRemoveCaption('${s.id}')" class="h-11 px-4 rounded-xl bg-slate-800 hover:bg-emerald-500/20 text-slate-300 hover:text-emerald-400 text-sm font-semibold flex items-center gap-2"><i class="fa-solid fa-eraser"></i>Remove caption</button>` : ''}
+                                ${staff && !own ? `<button onclick="openModActions({soundId:'${s.id}',userId:'${s.user_id}'})" class="h-11 px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-sm font-semibold flex items-center gap-2"><i class="fa-solid fa-shield-halved"></i>Moderate</button>` : ''}
                                 ${isAdminRole ? `<button onclick="adminEditPost('${s.id}')" class="h-11 px-4 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 text-sm font-semibold flex items-center gap-2"><i class="fa-solid fa-user-gear"></i>Admin: edit</button><button onclick="adminDeletePost('${s.id}')" class="h-11 px-4 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-300 text-sm font-semibold flex items-center gap-2"><i class="fa-solid fa-trash"></i>Admin: delete</button>` : ''}
                                 <p class="w-full text-[11px] text-slate-500">The sound plays in the player at the bottom of the page.</p>
                             </div>
@@ -3559,7 +3567,7 @@
             const actions = own ? '<span class="text-xs text-slate-500">This is you.</span>' : `
                 <button onclick="startBlock('${uid}','${name}')" class="bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/30 font-medium px-4 py-2 rounded-xl text-sm"><i class="fa-solid fa-ban mr-1.5"></i>Block</button>
                 <button onclick="startUserReport('${uid}','${name}')" class="bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 font-medium px-4 py-2 rounded-xl text-sm"><i class="fa-solid fa-flag mr-1.5"></i>Report user</button>
-                ${staff ? `<button onclick="openStaffPanel().then(() => viewStaffUser('${uid}'))" class="bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-medium px-4 py-2 rounded-xl text-sm"><i class="fa-solid fa-shield-halved mr-1.5"></i>Moderation tools</button>` : ''}`;
+                ${staff ? `<button onclick="openModActions({userId:'${uid}'})" class="bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-medium px-4 py-2 rounded-xl text-sm"><i class="fa-solid fa-shield-halved mr-1.5"></i>Moderate account</button>` : ''}`;
             body.innerHTML = `
                 <div class="bg-slate-900/80 rounded-2xl border border-slate-800 p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div class="flex items-center gap-4"><i class="fa-solid fa-circle-user text-emerald-400 text-5xl"></i>
@@ -3620,6 +3628,100 @@
             openModal('report-modal');
         }
 
+        // ----- DIRECT MODERATION: act on any post or account without waiting for a report -----
+        let modCtx = null;
+
+        function afterStaffAction(uid) {
+            const up = document.getElementById('tab-userpage');
+            if (uid && userPageId === uid && up && !up.classList.contains('hidden')) loadUserPage(uid, true);
+            const m = document.getElementById('mod-actions-modal');
+            if (modCtx && m && !m.classList.contains('hidden')) openModActions(modCtx);
+        }
+
+        async function openModActions(ctx) {
+            if (!(isAdminRole || isModRole)) return;
+            modCtx = ctx;
+            openModal('mod-actions-modal');
+            const body = document.getElementById('mod-actions-body');
+            body.innerHTML = '<p class="text-sm text-slate-400">Loading...</p>';
+            let snd = null, hidden = false;
+            if (ctx.soundId) {
+                const { data } = await supabaseClient.from('sounds').select('id,title,description,user_id,username,is_private').eq('id', ctx.soundId).maybeSingle();
+                snd = data;
+                const h = await supabaseClient.from('hidden_sounds').select('sound_id').eq('sound_id', ctx.soundId).maybeSingle();
+                hidden = !!(h && h.data);
+                if (!snd) { body.innerHTML = '<p class="text-sm text-slate-300">This post no longer exists.</p>'; return; }
+            }
+            const uid = ctx.userId || (snd && snd.user_id);
+            const [p, st, roleRes] = await Promise.all([
+                supabaseClient.from('profiles').select('id,username,username_locked').eq('id', uid).maybeSingle(),
+                supabaseClient.from('user_status').select('status,until').eq('user_id', uid).maybeSingle(),
+                supabaseClient.rpc('staff_role_of', { uid })
+            ]);
+            const role = (roleRes && roleRes.data) || 'user';
+            const name = (p.data && p.data.username) || (snd && snd.username) || 'this user';
+            const nm = esc(name).replace(/'/g, '');
+            const status = st && st.data ? st.data.status.replace('_', '-') + (st.data.until ? ' until ' + new Date(st.data.until).toLocaleDateString() : '') : 'none';
+            const b = (cls, js, icon, label) => `<button onclick="${js}" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-left ${cls}"><i class="fa-solid ${icon} w-4 text-center"></i>${label}</button>`;
+            const neutral = 'bg-slate-800 hover:bg-slate-700 text-slate-200', warn = 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300', danger = 'bg-red-500/15 hover:bg-red-500/25 text-red-300';
+            let h = '';
+            if (snd) {
+                h += `<div><p class="text-[11px] uppercase tracking-wider text-slate-500 mb-1">Post</p><p class="font-bold text-slate-100 break-words">${esc(snd.title)}</p><p class="text-xs text-slate-400">by ${esc(snd.username || name)} · ${snd.is_private ? 'Private' : 'Public'}${hidden ? ' · currently hidden' : ''}</p></div>
+                    <div class="space-y-2">
+                        ${b(neutral, `closeModal('mod-actions-modal'); openPostPage('${snd.id}')`, 'fa-arrow-up-right-from-square', 'Open post page')}
+                        ${b(warn, `staffHidePost('${snd.id}', ${!hidden})`, hidden ? 'fa-eye' : 'fa-eye-slash', hidden ? 'Show post again (unhide)' : 'Hide post from the public')}
+                        ${snd.description && snd.description.trim() ? b(warn, `staffRemoveCaption('${snd.id}')`, 'fa-eraser', 'Remove the caption') : ''}
+                        ${b(danger, `staffRemovePost('${snd.id}')`, 'fa-trash', 'Remove post and its audio file')}
+                        ${isAdminRole ? b(neutral, `closeModal('mod-actions-modal'); adminEditPost('${snd.id}')`, 'fa-pen-to-square', 'Edit title, category or visibility (admin)') : ''}
+                    </div>`;
+            }
+            h += `<div class="${snd ? 'border-t border-slate-800 pt-4' : ''}"><p class="text-[11px] uppercase tracking-wider text-slate-500 mb-1">Account</p><p class="font-bold text-emerald-400 break-words">${esc(name)}${p.data && p.data.username_locked ? ' <span class="text-[10px] text-amber-400 font-normal">username locked</span>' : ''}</p><p class="text-xs text-slate-400">Status: <b class="text-slate-200">${status}</b>${role !== 'user' ? ' · ' + role + ' account' : ''}</p></div>`;
+            if (role === 'admin') h += '<p class="text-xs text-slate-400">Admin accounts can\'t be moderated.</p>';
+            else if (role === 'moderator' && !isAdminRole) h += '<p class="text-xs text-slate-400">Only an admin can take action on a moderator account.</p>';
+            else h += `<div class="space-y-2">
+                    ${b(neutral, `closeModal('mod-actions-modal'); openUserProfile('${uid}')`, 'fa-user', 'Open profile page')}
+                    ${b(warn, `staffSendMessage('${uid}','warning','${nm}')`, 'fa-triangle-exclamation', 'Send a warning')}
+                    ${b(neutral, `staffSendMessage('${uid}','message','${nm}')`, 'fa-envelope', 'Send a private message')}
+                    ${b(neutral, `staffSetStatus('${uid}','shadow_banned','${nm}')`, 'fa-ghost', 'Shadow-ban (hides their posts quietly)')}
+                    ${b(warn, `staffSetStatus('${uid}','suspended','${nm}')`, 'fa-clock', 'Suspend for a number of days')}
+                    ${b(danger, `staffSetStatus('${uid}','banned','${nm}')`, 'fa-ban', 'Ban account')}
+                    ${st && st.data ? b(neutral, `staffClearStatus('${uid}','${nm}')`, 'fa-rotate-left', 'Clear ban / suspension / shadow-ban') : ''}
+                    ${b(neutral, `staffRandomizeUser('${uid}')`, 'fa-dice', 'Replace username with a random one (locks it)')}
+                    ${isAdminRole ? b(neutral, `adminSetUsername('${uid}')`, 'fa-pen', 'Set a specific username (admin)') : ''}
+                    ${isAdminRole ? b(danger, `closeModal('mod-actions-modal'); adminDeleteUser('${uid}','${nm}')`, 'fa-user-xmark', 'Delete account permanently (admin)') : ''}
+                </div>`;
+            body.innerHTML = h;
+        }
+
+        async function staffHidePost(id, hide) {
+            if (!(isAdminRole || isModRole)) return;
+            const { data: x } = await supabaseClient.from('sounds').select('title,user_id').eq('id', id).maybeSingle();
+            const { error } = hide ? await supabaseClient.from('hidden_sounds').upsert({ sound_id: id, hidden_by: currentUser.id, reason: 'Hidden by staff' })
+                                   : await supabaseClient.from('hidden_sounds').delete().eq('sound_id', id);
+            if (error) { showToast(error.message, "error"); return; }
+            await logStaffAction(hide ? 'hide post' : 'unhide post', x ? x.user_id : null, id, x ? x.title : null);
+            showToast(hide ? "Post hidden from the public." : "Post is visible again.", "success");
+            afterStaffAction(null);
+            if (postPageId === id && postVisible()) loadPostPage(id, true);
+        }
+
+        async function staffRemovePost(id) {
+            if (!(isAdminRole || isModRole)) return;
+            const { data: x } = await supabaseClient.from('sounds').select('title,file_path,user_id').eq('id', id).maybeSingle();
+            if (!x) { showToast("Post not found.", "error"); return; }
+            if (!confirm('Permanently remove "' + x.title + '" and its audio file? This cannot be undone.')) return;
+            const { error } = await supabaseClient.from('sounds').delete().eq('id', id);
+            if (error) { showToast(error.message, "error"); return; }
+            if (x.file_path) await supabaseClient.storage.from('user-files').remove([x.file_path]).catch(() => {});
+            await logStaffAction('remove post', x.user_id, null, x.title);
+            activeSoundsList = activeSoundsList.filter(s => s.id !== id);
+            closeModal('mod-actions-modal');
+            if (postPageId === id) closePostPage();
+            showToast("Post removed.", "success");
+            renderSoundboard();
+            afterStaffAction(x.user_id);
+        }
+
         // ----- caption removal (moderators and admins) -----
         async function staffRemoveCaption(soundId) {
             if (!(isAdminRole || isModRole) || !soundId || soundId === 'null') { showToast("No post attached.", "info"); return; }
@@ -3633,7 +3735,7 @@
             const local = activeSoundsList.find(x => x.id === soundId);
             if (local) local.description = '';
             showToast("Caption removed.", "success");
-            renderSoundboard();
+            renderSoundboard(); afterStaffAction(null);
         }
 
         // ----- random username for moderators/admins -----
@@ -3667,7 +3769,7 @@
             if (error) { showToast(error.message || "Could not change the username", "error"); return; }
             showToast("Username changed to " + data + ". The user can no longer change it.", "success");
             viewStaffUser(uid);
-            renderSoundboard();
+            renderSoundboard(); afterStaffAction(uid);
         }
 
         // ----- user lookup + moderation actions (moderators and admins) -----
@@ -3735,7 +3837,7 @@
 
         const staffUserName = () => document.getElementById('staff-user-view')?.dataset.name || '';
 
-        async function staffSetStatus(uid, status) {
+        async function staffSetStatus(uid, status, nameOverride) {
             const reason = prompt('Reason (optional):') ;
             if (reason === null) return;
             let until = null;
@@ -3746,17 +3848,17 @@
             }
             const { error } = await supabaseClient.from('user_status').upsert({ user_id: uid, status, reason: reason || null, until, set_by: currentUser.id });
             if (error) return showToast(error.message, "error");
-            await logStaffAction(status.replace('_', '-'), uid, null, staffUserName() + (reason ? ' — ' + reason : ''));
+            await logStaffAction(status.replace('_', '-'), uid, null, (nameOverride || staffUserName()) + (reason ? ' — ' + reason : ''));
             showToast("Status updated.", "success");
-            viewStaffUser(uid);
+            viewStaffUser(uid); afterStaffAction(uid);
         }
 
-        async function staffClearStatus(uid) {
+        async function staffClearStatus(uid, nameOverride) {
             const { error } = await supabaseClient.from('user_status').delete().eq('user_id', uid);
             if (error) return showToast(error.message, "error");
-            await logStaffAction('cleared status', uid, null, staffUserName());
+            await logStaffAction('cleared status', uid, null, nameOverride || staffUserName());
             showToast("Status cleared.", "info");
-            viewStaffUser(uid);
+            viewStaffUser(uid); afterStaffAction(uid);
         }
 
         function adminMessageMod(uid, name, kind) { staffSendMessage(uid, kind, name); }
@@ -4258,7 +4360,7 @@
             if (a === 'shadow-banned') return 'shadow';
             if (a === 'suspended') return 'suspended';
             if (a.startsWith('hide')) return 'hidden';
-            if (a.startsWith('remove (report)')) return 'removed';
+            if (a.startsWith('remove (report)') || a.startsWith('remove post')) return 'removed';
             if (a.startsWith('dismiss')) return 'dismissed';
             if (a === 'warned user' || a === 'messaged user') return 'warn';
             if (a === 'randomized username') return 'renamed';
