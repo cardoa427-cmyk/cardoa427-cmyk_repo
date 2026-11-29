@@ -814,14 +814,12 @@
                 </div>
             </div>
 
-            <!-- Right: Volume & Download -->
+            <!-- Right: Volume -->
             <div class="hidden md:flex items-center justify-end gap-3 w-1/4">
                 <i class="fa-solid fa-volume-high text-xs text-slate-400"></i>
                 <input type="range" id="dock-volume" min="0" max="1" step="0.05" value="0.8" oninput="setAudioVolume(this.value)" class="w-20 h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-emerald-500">
                 
-                <button onclick="downloadCurrentSound()" id="dock-download-btn" disabled class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-emerald-500/20 hover:text-emerald-400 text-slate-300 disabled:opacity-40 text-xs font-semibold transition-all">
-                    <i class="fa-solid fa-download mr-1"></i> Download
-                </button>
+                
             </div>
         </div>
     </div>
