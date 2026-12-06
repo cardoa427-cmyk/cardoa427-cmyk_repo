@@ -369,7 +369,7 @@
     </div>
 
     <script>
-        // DEFAULT PROJECT LIST INCLUDING GROVESTUDIO & AUDIOGROVE
+        // DEFAULT PROJECT LIST INCLUDING GROVESTUDIO, AUDIOGROVE & RABBITHOLE
         const DEFAULT_PROJECTS = [
             {
                 id: 'doom-1',
@@ -414,6 +414,17 @@
                 githubUrl: 'https://github.com/cardoa427-cmyk/cardoa427-cmyk_repo/tree/main/grovestudio',
                 starred: true,
                 createdAt: '2026-11-08T10:00:00Z'
+            },
+            {
+                id: 'rabbithole-5',
+                title: 'rabbithole',
+                url: './rabbithole/',
+                description: 'Interactive rabbit-hole explorer: type a topic and click nodes to branch through related Wikipedia articles in an endless mind-map.',
+                icon: '🐇',
+                status: 'Live',
+                githubUrl: 'https://github.com/cardoa427-cmyk/cardoa427-cmyk_repo/tree/main/rabbithole',
+                starred: true,
+                createdAt: '2026-12-06T10:00:00Z'
             }
         ];
 
@@ -441,6 +452,10 @@
                     // Ensure grovestudio exists in returning visitors local state
                     if (!projects.some(p => p.id === 'grovestudio-4' || p.title === 'grovestudio')) {
                         projects.push(DEFAULT_PROJECTS[3]);
+                    }
+                    // Ensure rabbithole exists in returning visitors local state
+                    if (!projects.some(p => p.id === 'rabbithole-5' || p.title === 'rabbithole')) {
+                        projects.push(DEFAULT_PROJECTS[4]);
                     }
                     localStorage.setItem('adri_repo_projects', JSON.stringify(projects));
                 } catch (e) {
