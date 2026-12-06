@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rabbit-Hole Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=Newsreader:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+  :root { --paper:#e6edf1; --ink:#14283a; --muted:#5b7183; --panel:#f6f9fb; }
+  html,body { height:100%; margin:0; background:var(--paper); color:var(--ink); font-family:'Instrument Sans',system-ui,sans-serif; }
+  .serif { font-family:'Newsreader',Georgia,serif; }
+  svg text { font-family:'Instrument Sans',sans-serif; paint-order:stroke; stroke:var(--paper); stroke-width:4px; stroke-linejoin:round; }
+  .node { cursor:pointer; }
+  .node:focus-visible circle { stroke:var(--ink); stroke-width:3; }
+  @media (prefers-reduced-motion:reduce){ * { transition:none !important; } }
+</style>
+</head>
+<body class="flex flex-col h-full">
+  <header class="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-slate-300/70">
+    <h1 class="serif text-xl font-semibold mr-2">Rabbit-Hole Explorer</h1>
+    <div class="flex gap-2 flex-1 min-w-[240px] max-w-xl">
+      <input id="topic" class="flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 outline-none focus:ring-2 focus:ring-slate-500"
+             placeholder="Start with any topic, e.g. Octopus" autocomplete="off">
+      <button id="go" class="rounded-md bg-[#14283a] px-4 py-2 text-white font-semibold hover:bg-[#1f3b54]">Explore</button>
+    </div>
+    <span id="status" class="text-sm text-[var(--muted)]" role="status"></span>
+  </header>
+
+  <main class="relative flex-1 min-h-0">
+    <svg id="graph" class="w-full h-full block"></svg>
+    <p id="empty" class="absolute inset-0 grid place-items-center text-[var(--muted)] pointer-events-none px-6 text-center">
+      Type a topic. Click any node to open it and pull in what Wikipedia links it to.
+    </p>
+    <aside id="panel" class="hidden absolute right-3 bottom-3 top-3 w-[min(340px,calc(100%-1.5rem))] overflow-auto rounded-lg bg-[var(--panel)] border border-slate-300 p-4 shadow-lg md:top-3">
+      <img id="p-img" class="hidden w-full max-h-40 object-cover rounded mb-3" alt="">
+      <h2 id="p-title" class="serif text-2xl font-semibold leading-tight"></h2>
+      <p id="p-desc" class="text-sm text-[var(--muted)] mb-2"></p>
+      <p id="p-sum" class="serif text-[1.05rem] leading-relaxed"></p>
+      <a id="p-link" target="_blank" rel="noopener" class="inline-block mt-3 font-semibold underline">Read the full article</a>
+    </aside>
+  </main>
+
+<script>
+// ====== CONFIG: replace with your project's values (Supabase → Project Settings → API) ======
+const SUPABASE_URL = "https://xdpvwjgigwgstacdamiu.supabase.co";
+const ANON_KEY     = "sb_publishable_SfWJaF4mb6FUyBG4vjVT5w_37jbs0DZ";   // publishable key: safe to expose; never put a secret/service_role key here
+// ============================================================================================
+
+const $ = (id) => document.getElementById(id);
+const nodes = [], links = [], byId = new Map();
+const svg = d3.select("#graph");
+const root = svg.append("g");
+const zoom = d3.zoom().scaleExtent([0.25, 3]).on("zoom", (e) => root.attr("transform", e.transform));
+svg.call(zoom);
+const linkLayer = root.append("g").attr("stroke", "#8da2b3").attr("stroke-width", 1.4);
+const nodeLayer = root.append("g");
+const color = d3.scaleLinear().domain([0, 3, 7]).range(["#14283a", "#1f7a8c", "#c9a227"]).clamp(true);
+const radius = (d) => Math.max(8, 24 - d.depth * 3.5);
+
+const sim = d3.forceSimulation(nodes)
+  .force("link", d3.forceLink(links).id((d) => d.id).distance(95))
+  .force("charge", d3.forceManyBody().strength(-280))
+  .force("collide", d3.forceCollide((d) => radius(d) + 22))
+  .force("x", d3.forceX().strength(0.03))
+  .force("y", d3.forceY().strength(0.03))
+  .on("tick", () => {
+    linkLayer.selectAll("line").attr("x1", d => d.source.x).attr("y1", d => d.source.y).attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+    nodeLayer.selectAll("g.node").attr("transform", d => `translate(${d.x},${d.y})`);
+  });
+
+function centerView() {
+  const { width, height } = svg.node().getBoundingClientRect();
+  svg.call(zoom.transform, d3.zoomIdentity.translate(width / 2, height / 2));
+}
+
+async function fetchTopic(topic) {
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/explore`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: ANON_KEY },
+    body: JSON.stringify({ topic }),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `Request failed (${r.status})`);
+  return data;
+}
+
+function addNode(info, depth, parent) {
+  if (byId.has(info.title)) return byId.get(info.title);
+  const n = { id: info.title, ...info, depth, expanded: false,
+              x: parent ? parent.x + (Math.random() - .5) * 40 : 0, y: parent ? parent.y + (Math.random() - .5) * 40 : 0 };
+  nodes.push(n); byId.set(n.id, n);
+  return n;
+}
+const linked = (a, b) => links.some((l) => { const s = l.source.id ?? l.source, t = l.target.id ?? l.target; return (s === a && t === b) || (s === b && t === a); });
+
+function render() {
+  linkLayer.selectAll("line").data(links).join("line");
+  nodeLayer.selectAll("g.node").data(nodes, (d) => d.id).join((enter) => {
+    const g = enter.append("g").attr("class", "node").attr("tabindex", 0)
+      .on("click", (e, d) => open(d))
+      .on("keydown", (e, d) => { if (e.key === "Enter") open(d); })
+      .call(d3.drag()
+        .on("start", (e, d) => { if (!e.active) sim.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
+        .on("drag", (e, d) => { d.fx = e.x; d.fy = e.y; })
+        .on("end", (e, d) => { if (!e.active) sim.alphaTarget(0); d.fx = d.fy = null; }));
+    g.append("circle");
+    g.append("text").attr("text-anchor", "middle").attr("font-size", 12).attr("fill", "#14283a");
+    return g;
+  });
+  nodeLayer.selectAll("g.node circle")
+    .attr("r", radius).attr("fill", (d) => color(d.depth))
+    .attr("fill-opacity", (d) => (d.expanded ? 1 : 0.55)).attr("stroke", (d) => color(d.depth)).attr("stroke-width", 2);
+  nodeLayer.selectAll("g.node text").attr("dy", (d) => radius(d) + 14)
+    .text((d) => (d.title.length > 24 ? d.title.slice(0, 23) + "…" : d.title));
+  sim.nodes(nodes); sim.force("link").links(links); sim.alpha(0.8).restart();
+}
+
+function showPanel(d) {
+  $("panel").classList.remove("hidden");
+  $("p-title").textContent = d.title;
+  $("p-desc").textContent = d.description;
+  $("p-sum").textContent = d.summary;
+  $("p-link").href = d.url;
+  const img = $("p-img");
+  if (d.thumb) { img.src = d.thumb; img.classList.remove("hidden"); } else img.classList.add("hidden");
+}
+
+function expand(d, data) {
+  d.expanded = true;
+  for (const r of data.related) {
+    const child = addNode(r, d.depth + 1, d);
+    if (child !== d && !linked(d.id, child.id)) links.push({ source: d.id, target: child.id });
+  }
+  render();
+}
+
+async function open(d) {
+  showPanel(d);
+  if (d.expanded) return;
+  setStatus(`Digging into “${d.title}”…`);
+  try { expand(d, await fetchTopic(d.title)); setStatus(`${nodes.length} topics`); }
+  catch (e) { setStatus(e.message, true); }
+}
+
+async function start(topic) {
+  if (!topic.trim()) return;
+  setStatus("Searching…");
+  try {
+    const data = await fetchTopic(topic);
+    nodes.length = 0; links.length = 0; byId.clear();
+    $("empty").classList.add("hidden");
+    const r = addNode(data.root, 0, null);
+    expand(r, data); showPanel(r); centerView();
+    setStatus(`${nodes.length} topics`);
+  } catch (e) { setStatus(e.message, true); }
+}
+
+function setStatus(msg, err = false) { const s = $("status"); s.textContent = msg; s.style.color = err ? "#b42318" : "var(--muted)"; }
+
+$("go").addEventListener("click", () => start($("topic").value));
+$("topic").addEventListener("keydown", (e) => { if (e.key === "Enter") start(e.target.value); });
+centerView(); addEventListener("resize", () => !nodes.length && centerView());
+</script>
+</body>
+</html>
