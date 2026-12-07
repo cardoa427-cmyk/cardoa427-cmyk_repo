@@ -77,15 +77,53 @@ function centerView() {
   svg.call(zoom.transform, d3.zoomIdentity.translate(width / 2, height / 2));
 }
 
+// --- Direct Wikipedia fallback (used only if the Supabase function can't be reached) ---
+async function wikiDirect(params) {
+  const u = new URL("https://en.wikipedia.org/w/api.php");
+  u.search = new URLSearchParams({
+    action: "query", format: "json", formatversion: "2", origin: "*",
+    prop: "extracts|pageimages|description",
+    exintro: "1", explaintext: "1", exchars: "320", exlimit: "max",
+    piprop: "thumbnail", pithumbsize: "160", ...params,
+  }).toString();
+  const r = await fetch(u);
+  if (!r.ok) throw new Error(`Wikipedia returned ${r.status}`);
+  return (await r.json()).query?.pages ?? [];
+}
+const shapeWiki = (p) => ({
+  title: p.title, summary: p.extract ?? "", description: p.description ?? "",
+  thumb: p.thumbnail?.source ?? null,
+  url: "https://en.wikipedia.org/wiki/" + encodeURIComponent(p.title.replace(/ /g, "_")),
+});
+async function fetchDirect(topic) {
+  const [rp] = await wikiDirect({ generator: "search", gsrsearch: topic, gsrlimit: "1" });
+  if (!rp) throw new Error(`No Wikipedia article found for "${topic}".`);
+  const root = shapeWiki(rp);
+  const rel = (await wikiDirect({ generator: "search", gsrsearch: "morelike:" + root.title, gsrlimit: "9" }))
+    .sort((a, b) => a.index - b.index).filter((p) => p.title !== root.title).map(shapeWiki);
+  return { root, related: rel, cached: false };
+}
+
+let backendNote = "";
 async function fetchTopic(topic) {
-  const r = await fetch(`${SUPABASE_URL}/functions/v1/explore`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", apikey: ANON_KEY },
-    body: JSON.stringify({ topic }),
-  });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || `Request failed (${r.status})`);
-  return data;
+  let failure;
+  try {
+    const r = await fetch(`${SUPABASE_URL}/functions/v1/explore`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: ANON_KEY },
+      body: JSON.stringify({ topic }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (r.ok) { backendNote = ""; return data; }
+    if (r.status === 404 && data.error) throw new Error(data.error);   // "no article found" comes from our function
+    failure = `function returned ${r.status}`;
+  } catch (e) {
+    if (e instanceof TypeError) failure = "couldn't reach the Supabase function";
+    else throw e;
+  }
+  console.warn("explore function failed:", failure);
+  backendNote = ` (direct mode: ${failure})`;
+  return fetchDirect(topic);
 }
 
 function addNode(info, depth, parent) {
@@ -142,7 +180,7 @@ async function open(d) {
   showPanel(d);
   if (d.expanded) return;
   setStatus(`Digging into “${d.title}”…`);
-  try { expand(d, await fetchTopic(d.title)); setStatus(`${nodes.length} topics`); }
+  try { expand(d, await fetchTopic(d.title)); setStatus(`${nodes.length} topics${backendNote}`); }
   catch (e) { setStatus(e.message, true); }
 }
 
@@ -155,7 +193,7 @@ async function start(topic) {
     $("empty").classList.add("hidden");
     const r = addNode(data.root, 0, null);
     expand(r, data); showPanel(r); centerView();
-    setStatus(`${nodes.length} topics`);
+    setStatus(`${nodes.length} topics${backendNote}`);
   } catch (e) { setStatus(e.message, true); }
 }
 
