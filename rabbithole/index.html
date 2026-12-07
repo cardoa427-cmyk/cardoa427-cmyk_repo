@@ -6,202 +6,272 @@
 <title>Rabbit-Hole Explorer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=Newsreader:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 <style>
-  :root { --paper:#e6edf1; --ink:#14283a; --muted:#5b7183; --panel:#f6f9fb; }
-  html,body { height:100%; margin:0; background:var(--paper); color:var(--ink); font-family:'Instrument Sans',system-ui,sans-serif; }
-  .serif { font-family:'Newsreader',Georgia,serif; }
-  svg text { font-family:'Instrument Sans',sans-serif; paint-order:stroke; stroke:var(--paper); stroke-width:4px; stroke-linejoin:round; }
-  .node { cursor:pointer; }
-  .node:focus-visible circle { stroke:var(--ink); stroke-width:3; }
-  @media (prefers-reduced-motion:reduce){ * { transition:none !important; } }
+  :root { --ink:#120826; --cream:#fff4d6; --pink:#ff4fa3; --cyan:#2ff3e0; --yellow:#fff35c; }
+  * { box-sizing:border-box; }
+  html,body { height:100%; margin:0; background:var(--ink); color:var(--ink); font:20px/1.2 'VT323',monospace; }
+  body { display:flex; flex-direction:column; }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:10px 14px; background:var(--ink); border-bottom:4px solid var(--pink); }
+  h1 { font:14px/1.4 'Press Start 2P',monospace; color:var(--yellow); margin:0 8px 0 0; text-shadow:3px 3px 0 var(--pink); }
+  .row { display:flex; gap:10px; flex:1; min-width:230px; max-width:560px; }
+  input { flex:1; min-width:0; font:inherit; font-size:24px; padding:4px 10px; background:#fff; color:var(--ink); border:4px solid #000; border-radius:0; box-shadow:4px 4px 0 var(--cyan); outline:none; }
+  input:focus { box-shadow:4px 4px 0 var(--pink); }
+  button { font:10px 'Press Start 2P',monospace; padding:10px 16px; background:var(--pink); color:#fff; border:4px solid #000; border-radius:0; box-shadow:4px 4px 0 #000; cursor:pointer; }
+  button:active { transform:translate(4px,4px); box-shadow:none; }
+  #status { color:var(--cyan); font-size:22px; }
+  main { position:relative; flex:1; min-height:0; }
+  #scroller { height:100%; overflow:auto; background:#000; }
+  svg { display:block; image-rendering:pixelated; }
+  svg * { shape-rendering:crispEdges; }
+  svg text { font-family:'Press Start 2P',monospace; font-size:8px; fill:var(--ink); text-anchor:middle; pointer-events:none; }
+  .ch { cursor:pointer; } .ch:focus { outline:none; }
+  .ch .b { fill:var(--ink); } .ch .f { fill:var(--cream); }
+  .ch.fresh .f { fill:var(--yellow); }
+  .ch.fresh .b { animation:blink 1s steps(2) infinite; }
+  .ch.sel .b { fill:var(--cyan); }
+  .ch:focus-visible .b { fill:var(--pink); }
+  .ch.dig .f { animation:blink2 .3s steps(2) infinite; }
+  .busy .hop { animation:hop .4s steps(2) infinite; }
+  @keyframes blink { 50% { fill:var(--pink); } }
+  @keyframes blink2 { 50% { fill:var(--cyan); } }
+  @keyframes hop { 50% { transform:translateY(-8px); } }
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; } }
+  #empty { position:absolute; inset:0; display:grid; place-items:center; margin:0; text-align:center; color:#fff; font:12px/2.2 'Press Start 2P',monospace; text-shadow:3px 3px 0 var(--ink); pointer-events:none; }
+  #panel { display:none; position:fixed; right:12px; bottom:12px; width:min(340px,calc(100% - 24px)); max-height:55%; overflow:auto; padding:14px; background:var(--cream); border:4px solid #000; box-shadow:6px 6px 0 var(--pink); }
+  #panel h2 { font:12px/1.6 'Press Start 2P',monospace; margin:0 0 6px; }
+  #p-img { display:none; width:100%; max-height:140px; object-fit:cover; image-rendering:pixelated; border:4px solid #000; margin-bottom:8px; }
+  #p-desc { color:#7a3c9e; margin:0 0 6px; }
+  #p-sum { margin:0; font-size:21px; line-height:1.15; }
+  #p-link { display:inline-block; margin-top:10px; color:#c01f78; }
 </style>
 </head>
-<body class="flex flex-col h-full">
-  <header class="flex flex-wrap items-center gap-3 px-4 py-3 border-b border-slate-300/70">
-    <h1 class="serif text-xl font-semibold mr-2">Rabbit-Hole Explorer</h1>
-    <div class="flex gap-2 flex-1 min-w-[240px] max-w-xl">
-      <input id="topic" class="flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 outline-none focus:ring-2 focus:ring-slate-500"
-             placeholder="Start with any topic, e.g. Octopus" autocomplete="off">
-      <button id="go" class="rounded-md bg-[#14283a] px-4 py-2 text-white font-semibold hover:bg-[#1f3b54]">Explore</button>
-    </div>
-    <span id="status" class="text-sm text-[var(--muted)]" role="status"></span>
-  </header>
-
-  <main class="relative flex-1 min-h-0">
-    <svg id="graph" class="w-full h-full block"></svg>
-    <p id="empty" class="absolute inset-0 grid place-items-center text-[var(--muted)] pointer-events-none px-6 text-center">
-      Type a topic. Click any node to open it and pull in what Wikipedia links it to.
-    </p>
-    <aside id="panel" class="hidden absolute right-3 bottom-3 top-3 w-[min(340px,calc(100%-1.5rem))] overflow-auto rounded-lg bg-[var(--panel)] border border-slate-300 p-4 shadow-lg md:top-3">
-      <img id="p-img" class="hidden w-full max-h-40 object-cover rounded mb-3" alt="">
-      <h2 id="p-title" class="serif text-2xl font-semibold leading-tight"></h2>
-      <p id="p-desc" class="text-sm text-[var(--muted)] mb-2"></p>
-      <p id="p-sum" class="serif text-[1.05rem] leading-relaxed"></p>
-      <a id="p-link" target="_blank" rel="noopener" class="inline-block mt-3 font-semibold underline">Read the full article</a>
-    </aside>
-  </main>
+<body>
+<header>
+  <h1>RABBIT-HOLE EXPLORER</h1>
+  <div class="row">
+    <input id="topic" placeholder="Type a topic..." autocomplete="off" aria-label="Topic">
+    <button id="go">DIG</button>
+  </div>
+  <span id="status" role="status"></span>
+</header>
+<main>
+  <div id="scroller"></div>
+  <p id="empty">TYPE A TOPIC<br>TO START DIGGING</p>
+  <aside id="panel">
+    <img id="p-img" alt="">
+    <h2 id="p-title"></h2>
+    <p id="p-desc"></p>
+    <p id="p-sum"></p>
+    <a id="p-link" target="_blank" rel="noopener">Read the full article &gt;</a>
+  </aside>
+</main>
 
 <script>
-// ====== CONFIG: replace with your project's values (Supabase → Project Settings → API) ======
+// ===== CONFIG =====
 const SUPABASE_URL = "https://xdpvwjgigwgstacdamiu.supabase.co";
-const ANON_KEY     = "sb_publishable_SfWJaF4mb6FUyBG4vjVT5w_37jbs0DZ";   // publishable key: safe to expose; never put a secret/service_role key here
-// ============================================================================================
+const ANON_KEY     = "sb_publishable_SfWJaF4mb6FUyBG4vjVT5w_37jbs0DZ";
 
-const $ = (id) => document.getElementById(id);
-const nodes = [], links = [], byId = new Map();
-const svg = d3.select("#graph");
-const root = svg.append("g");
-const zoom = d3.zoom().scaleExtent([0.25, 3]).on("zoom", (e) => root.attr("transform", e.transform));
-svg.call(zoom);
-const linkLayer = root.append("g").attr("stroke", "#8da2b3").attr("stroke-width", 1.4);
-const nodeLayer = root.append("g");
-const color = d3.scaleLinear().domain([0, 3, 7]).range(["#14283a", "#1f7a8c", "#c9a227"]).clamp(true);
-const radius = (d) => Math.max(8, 24 - d.depth * 3.5);
-
-const sim = d3.forceSimulation(nodes)
-  .force("link", d3.forceLink(links).id((d) => d.id).distance(95))
-  .force("charge", d3.forceManyBody().strength(-280))
-  .force("collide", d3.forceCollide((d) => radius(d) + 22))
-  .force("x", d3.forceX().strength(0.03))
-  .force("y", d3.forceY().strength(0.03))
-  .on("tick", () => {
-    linkLayer.selectAll("line").attr("x1", d => d.source.x).attr("y1", d => d.source.y).attr("x2", d => d.target.x).attr("y2", d => d.target.y);
-    nodeLayer.selectAll("g.node").attr("transform", d => `translate(${d.x},${d.y})`);
-  });
-
-function centerView() {
-  const { width, height } = svg.node().getBoundingClientRect();
-  svg.call(zoom.transform, d3.zoomIdentity.translate(width / 2, height / 2));
-}
-
-// --- Direct Wikipedia fallback (used only if the Supabase function can't be reached) ---
+// ===== DATA: Supabase function first, direct Wikipedia as a fallback =====
 async function wikiDirect(params) {
   const u = new URL("https://en.wikipedia.org/w/api.php");
   u.search = new URLSearchParams({
-    action: "query", format: "json", formatversion: "2", origin: "*",
-    prop: "extracts|pageimages|description",
-    exintro: "1", explaintext: "1", exchars: "320", exlimit: "max",
-    piprop: "thumbnail", pithumbsize: "160", ...params,
-  }).toString();
+    action:"query", format:"json", formatversion:"2", origin:"*",
+    prop:"extracts|pageimages|description", exintro:"1", explaintext:"1", exchars:"320", exlimit:"max",
+    piprop:"thumbnail", pithumbsize:"160", ...params }).toString();
   const r = await fetch(u);
   if (!r.ok) throw new Error(`Wikipedia returned ${r.status}`);
   return (await r.json()).query?.pages ?? [];
 }
-const shapeWiki = (p) => ({
-  title: p.title, summary: p.extract ?? "", description: p.description ?? "",
-  thumb: p.thumbnail?.source ?? null,
-  url: "https://en.wikipedia.org/wiki/" + encodeURIComponent(p.title.replace(/ /g, "_")),
-});
+const shapeWiki = (p) => ({ title:p.title, summary:p.extract ?? "", description:p.description ?? "",
+  thumb:p.thumbnail?.source ?? null, url:"https://en.wikipedia.org/wiki/" + encodeURIComponent(p.title.replace(/ /g,"_")) });
 async function fetchDirect(topic) {
-  const [rp] = await wikiDirect({ generator: "search", gsrsearch: topic, gsrlimit: "1" });
+  const [rp] = await wikiDirect({ generator:"search", gsrsearch:topic, gsrlimit:"1" });
   if (!rp) throw new Error(`No Wikipedia article found for "${topic}".`);
   const root = shapeWiki(rp);
-  const rel = (await wikiDirect({ generator: "search", gsrsearch: "morelike:" + root.title, gsrlimit: "9" }))
-    .sort((a, b) => a.index - b.index).filter((p) => p.title !== root.title).map(shapeWiki);
-  return { root, related: rel, cached: false };
+  const rel = (await wikiDirect({ generator:"search", gsrsearch:"morelike:" + root.title, gsrlimit:"9" }))
+    .sort((a,b) => a.index - b.index).filter((p) => p.title !== root.title).map(shapeWiki);
+  return { root, related:rel, cached:false };
 }
-
 let backendNote = "";
 async function fetchTopic(topic) {
   let failure;
   try {
     const r = await fetch(`${SUPABASE_URL}/functions/v1/explore`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", apikey: ANON_KEY },
-      body: JSON.stringify({ topic }),
-    });
+      method:"POST", headers:{ "Content-Type":"application/json", apikey:ANON_KEY }, body:JSON.stringify({ topic }) });
     const data = await r.json().catch(() => ({}));
     if (r.ok) { backendNote = ""; return data; }
-    if (r.status === 404 && data.error) throw new Error(data.error);   // "no article found" comes from our function
+    if (r.status === 404 && data.error) throw new Error(data.error);
     failure = `function returned ${r.status}`;
   } catch (e) {
-    if (e instanceof TypeError) failure = "couldn't reach the Supabase function";
-    else throw e;
+    if (e instanceof TypeError) failure = "couldn't reach the Supabase function"; else throw e;
   }
   console.warn("explore function failed:", failure);
   backendNote = ` (direct mode: ${failure})`;
   return fetchDirect(topic);
 }
 
-function addNode(info, depth, parent) {
-  if (byId.has(info.title)) return byId.get(info.title);
-  const n = { id: info.title, ...info, depth, expanded: false,
-              x: parent ? parent.x + (Math.random() - .5) * 40 : 0, y: parent ? parent.y + (Math.random() - .5) * 40 : 0 };
-  nodes.push(n); byId.set(n.id, n);
+// ===== PIXEL WORLD =====
+const $ = (id) => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const R = (p, x, y, w, h, f, o) => el("rect", { x, y, width:w, height:h, fill:f, ...(o ? { "fill-opacity":o } : {}) }, p);
+const sn = (v) => Math.round(v / 4) * 4;
+const rng = (s) => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+const CW = 136, CH = 56, SLOT = 156, ROW = 110, TOP = 190, SURF = 120, MARGIN = 80;
+const BANDS = ["#ff9a3c","#ff5a8f","#b04dff","#4d6bff","#13c4b0","#ffd23c","#ff6b3c","#7d4dff"];
+const sc = $("scroller"), svg = el("svg", {}); sc.appendChild(svg);
+const strata = el("g", {}, svg), sky = el("g", {}, svg), tunO = el("g", {}, svg), tunI = el("g", {}, svg);
+const bunnyG = el("g", {}, svg), chL = el("g", {}, svg);
+const shaftO = el("path", { fill:"none", stroke:"#ffe08a", "stroke-width":20 }, tunO);
+const shaftI = el("path", { fill:"none", stroke:"#1b0a33", "stroke-width":12 }, tunI);
+
+// the rabbit, as a 12x14 bitmap drawn at 6px per pixel
+(() => {
+  const rows = ["..ww....ww..","..wp....pw..","..wp....pw..","..wp....pw..","..ww....ww..","...wwwwww...","..wwwwwwww..",
+    "..wkwwwwkw..","..wwwppwww..","...wwwwww...","..wwwwwwww..",".wwwwwwwwww.",".wwwwwwwwww.",".ww..ww..ww."];
+  const pal = { w:"#fff", p:"#ff8fc1", k:"#120826" }, hop = el("g", { class:"hop" }, bunnyG);
+  rows.forEach((row, y) => [...row].forEach((c, x) => { if (pal[c]) R(hop, x * 6, y * 6, 6, 6, pal[c]); }));
+})();
+
+let W = 0, H = 0, root = null, all = [], byId = new Map(), maxD = 0, raf = 0, sel = null;
+
+function layout() {
+  let slot = 0; maxD = 0;
+  if (root) (function walk(n) {
+    maxD = Math.max(maxD, n.depth);
+    if (!n.children.length) n.tx = MARGIN + slot++ * SLOT + SLOT / 2;
+    else { n.children.forEach(walk); n.tx = (n.children[0].tx + n.children[n.children.length - 1].tx) / 2; }
+    n.ty = TOP + n.depth * ROW;
+  })(root);
+  W = Math.max(sc.clientWidth, slot * SLOT + 2 * MARGIN);
+  H = Math.max(sc.clientHeight, TOP + (maxD + 1) * ROW + 140);
+  svg.setAttribute("width", W); svg.setAttribute("height", H);
+  paintWorld();
+}
+
+function paintWorld() {
+  strata.replaceChildren(); sky.replaceChildren();
+  const bands = Math.ceil((H - (TOP - 54)) / ROW);
+  for (let k = 0; k < bands; k++) {
+    const y = TOP - 54 + k * ROW, r = rng(k + 7);
+    R(strata, 0, y, W, ROW, BANDS[k % BANDS.length]);
+    if (k) R(strata, 0, y, W, ROW, "#000", Math.min(.45, k * .06));
+    for (let i = 0; i < 700; i++) {                       // speckles and gems, stable as the world widens
+      const x = Math.floor(r() * 4000) * 4, yy = y + Math.floor(r() * ROW / 4) * 4, t = r();
+      if (x >= W) continue;
+      if (t < .05) R(strata, x, yy, 8, 8, t < .025 ? "#fff35c" : "#2ff3e0");
+      else R(strata, x, yy, t < .5 ? 4 : 8, 4, t < .75 ? "#fff" : "#000", .22);
+    }
+  }
+  R(sky, 0, 0, W, SURF, "#3ad0ff"); R(sky, 0, SURF - 40, W, 40, "#7be3ff");
+  R(sky, 60, 24, 48, 48, "#fff35c"); R(sky, 48, 36, 72, 24, "#fff35c"); R(sky, 72, 12, 24, 72, "#fff35c");
+  for (let x = 300; x < W; x += 620) { R(sky, x, 28, 96, 16, "#fff"); R(sky, x + 16, 16, 56, 16, "#fff"); R(sky, x + 32, 60, 120, 16, "#fff"); }
+  R(sky, 0, SURF, W, 16, "#3ddc4a"); R(sky, 0, SURF, W, 4, "#1fa83a");
+  for (let x = 8; x < W; x += 28) R(sky, x, SURF - 4 - ((x / 28 | 0) % 3) * 4, 4, 8, "#3ddc4a");
+}
+
+function draw() {
+  const rx = root ? root.x : W / 2;
+  bunnyG.setAttribute("transform", `translate(${sn(rx + 32)},${SURF - 84})`);
+  const sd = root ? `M${sn(root.x)} ${SURF}V${sn(root.y)}` : "";
+  shaftO.setAttribute("d", sd); shaftI.setAttribute("d", sd);
+  for (const n of all) {
+    n.g.setAttribute("transform", `translate(${sn(n.x)},${sn(n.y)})`);
+    if (n.parent) {
+      const p = n.parent, x1 = sn(p.x), y1 = sn(p.y) + CH, x2 = sn(n.x), y2 = sn(n.y), m = sn((y1 + y2) / 2);
+      const d = `M${x1} ${y1}V${m}H${x2}V${y2}`;
+      n.po.setAttribute("d", d); n.pi.setAttribute("d", d);
+    }
+  }
+}
+function tick() {                                           // chambers glide to their spot in chunky 4px steps
+  let moving = false;
+  for (const n of all) {
+    const dx = n.tx - n.x, dy = n.ty - n.y;
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) { n.x += dx * .2; n.y += dy * .2; moving = true; } else { n.x = n.tx; n.y = n.ty; }
+  }
+  draw(); raf = moving ? requestAnimationFrame(tick) : 0;
+}
+const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+
+function wrap(t, n = 13) {
+  const lines = []; let cur = "";
+  for (const w of t.split(" ")) { const c = cur ? cur + " " + w : w; if (c.length <= n) cur = c; else { if (cur) lines.push(cur); cur = w; } }
+  if (cur) lines.push(cur);
+  const out = lines.slice(0, 2).map((s) => s.length > n ? s.slice(0, n - 1) + "." : s);
+  if (lines.length > 2) out[1] = out[1].slice(0, n - 1) + ".";
+  return out;
+}
+
+function makeNode(info, parent) {
+  const n = { id:info.title, ...info, parent, depth:parent ? parent.depth + 1 : 0, children:[], expanded:false,
+    x:parent ? parent.x : W / 2, y:parent ? parent.y : SURF };
+  n.tx = n.x; n.ty = n.y;
+  if (parent) {
+    n.po = el("path", { fill:"none", stroke:"#ffe08a", "stroke-width":20 }, tunO);
+    n.pi = el("path", { fill:"none", stroke:"#1b0a33", "stroke-width":12 }, tunI);
+    parent.children.push(n);
+  }
+  const g = n.g = el("g", { class:"ch fresh", tabindex:0, role:"button", "aria-label":n.title }, chL);
+  el("rect", { class:"b", x:-CW / 2, y:0, width:CW, height:CH }, g);
+  el("rect", { class:"f", x:-CW / 2 + 4, y:4, width:CW - 8, height:CH - 8 }, g);
+  R(g, -CW / 2 + 4, 4, CW - 8, 4, "#fff", .6);
+  const lines = wrap(n.title);
+  lines.forEach((t, i) => { const e = el("text", { x:0, y:(lines.length === 1 ? 34 : 28) + i * 14 }, g); e.textContent = t; });
+  g.addEventListener("click", () => open(n));
+  g.addEventListener("keydown", (e) => { if (e.key === "Enter") open(n); });
+  all.push(n); byId.set(n.id, n);
   return n;
 }
-const linked = (a, b) => links.some((l) => { const s = l.source.id ?? l.source, t = l.target.id ?? l.target; return (s === a && t === b) || (s === b && t === a); });
 
-function render() {
-  linkLayer.selectAll("line").data(links).join("line");
-  nodeLayer.selectAll("g.node").data(nodes, (d) => d.id).join((enter) => {
-    const g = enter.append("g").attr("class", "node").attr("tabindex", 0)
-      .on("click", (e, d) => open(d))
-      .on("keydown", (e, d) => { if (e.key === "Enter") open(d); })
-      .call(d3.drag()
-        .on("start", (e, d) => { if (!e.active) sim.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
-        .on("drag", (e, d) => { d.fx = e.x; d.fy = e.y; })
-        .on("end", (e, d) => { if (!e.active) sim.alphaTarget(0); d.fx = d.fy = null; }));
-    g.append("circle");
-    g.append("text").attr("text-anchor", "middle").attr("font-size", 12).attr("fill", "#14283a");
-    return g;
-  });
-  nodeLayer.selectAll("g.node circle")
-    .attr("r", radius).attr("fill", (d) => color(d.depth))
-    .attr("fill-opacity", (d) => (d.expanded ? 1 : 0.55)).attr("stroke", (d) => color(d.depth)).attr("stroke-width", 2);
-  nodeLayer.selectAll("g.node text").attr("dy", (d) => radius(d) + 14)
-    .text((d) => (d.title.length > 24 ? d.title.slice(0, 23) + "…" : d.title));
-  sim.nodes(nodes); sim.force("link").links(links); sim.alpha(0.8).restart();
-}
-
-function showPanel(d) {
-  $("panel").classList.remove("hidden");
-  $("p-title").textContent = d.title;
-  $("p-desc").textContent = d.description;
-  $("p-sum").textContent = d.summary;
-  $("p-link").href = d.url;
+function select(n) {
+  if (sel) sel.g.classList.remove("sel");
+  sel = n; n.g.classList.add("sel");
+  $("panel").style.display = "block";
+  $("p-title").textContent = n.title; $("p-desc").textContent = n.description; $("p-sum").textContent = n.summary;
+  $("p-link").href = n.url;
   const img = $("p-img");
-  if (d.thumb) { img.src = d.thumb; img.classList.remove("hidden"); } else img.classList.add("hidden");
+  if (n.thumb) { img.src = n.thumb; img.style.display = "block"; } else img.style.display = "none";
 }
 
-function expand(d, data) {
-  d.expanded = true;
-  for (const r of data.related) {
-    const child = addNode(r, d.depth + 1, d);
-    if (child !== d && !linked(d.id, child.id)) links.push({ source: d.id, target: child.id });
-  }
-  render();
+function expand(n, data) {
+  n.expanded = true; n.g.classList.remove("fresh");
+  for (const r of data.related) if (!byId.has(r.title)) makeNode(r, n);
+  layout(); kick();
+  sc.scrollTo({ left:Math.max(0, n.tx - sc.clientWidth / 2), top:Math.max(0, n.ty - sc.clientHeight * .3), behavior:"smooth" });
 }
 
-async function open(d) {
-  showPanel(d);
-  if (d.expanded) return;
-  setStatus(`Digging into “${d.title}”…`);
-  try { expand(d, await fetchTopic(d.title)); setStatus(`${nodes.length} topics${backendNote}`); }
+async function open(n) {
+  select(n);
+  if (n.expanded || n.busy) return;
+  n.busy = true; n.g.classList.add("dig"); svg.classList.add("busy"); setStatus("DIGGING...");
+  try { expand(n, await fetchTopic(n.title)); setStatus(`${all.length} CHAMBERS${backendNote}`); }
   catch (e) { setStatus(e.message, true); }
+  finally { n.busy = false; n.g.classList.remove("dig"); svg.classList.remove("busy"); }
 }
 
 async function start(topic) {
-  if (!topic.trim()) return;
-  setStatus("Searching…");
+  topic = topic.trim(); if (!topic) return;
+  setStatus("SEARCHING..."); svg.classList.add("busy");
   try {
     const data = await fetchTopic(topic);
-    nodes.length = 0; links.length = 0; byId.clear();
-    $("empty").classList.add("hidden");
-    const r = addNode(data.root, 0, null);
-    expand(r, data); showPanel(r); centerView();
-    setStatus(`${nodes.length} topics${backendNote}`);
+    chL.replaceChildren(); tunO.replaceChildren(); tunI.replaceChildren(); tunO.appendChild(shaftO); tunI.appendChild(shaftI);
+    all = []; byId.clear(); sel = null; root = null;
+    root = makeNode(data.root, null);
+    $("empty").style.display = "none";
+    expand(root, data); select(root);
+    setStatus(`${all.length} CHAMBERS${backendNote}`);
   } catch (e) { setStatus(e.message, true); }
+  finally { svg.classList.remove("busy"); }
 }
-
-function setStatus(msg, err = false) { const s = $("status"); s.textContent = msg; s.style.color = err ? "#b42318" : "var(--muted)"; }
+function setStatus(msg, err = false) { const s = $("status"); s.textContent = msg; s.style.color = err ? "#ff6b6b" : "var(--cyan)"; }
 
 $("go").addEventListener("click", () => start($("topic").value));
 $("topic").addEventListener("keydown", (e) => { if (e.key === "Enter") start(e.target.value); });
-centerView(); addEventListener("resize", () => !nodes.length && centerView());
+addEventListener("resize", () => { layout(); draw(); });
+layout(); draw();
 </script>
 </body>
 </html>
