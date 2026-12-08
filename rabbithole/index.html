@@ -10,20 +10,21 @@
 <style>
   :root { --ink:#120826; --cream:#fff4d6; --pink:#ff4fa3; --cyan:#2ff3e0; --yellow:#fff35c; }
   * { box-sizing:border-box; }
-  html,body { height:100%; margin:0; background:var(--ink); color:var(--ink); font:20px/1.2 'VT323',monospace; }
+  html,body { height:100%; margin:0; background:var(--ink); color:var(--ink); font:20px/1.2 'VT323',monospace; overflow:hidden; }
   body { display:flex; flex-direction:column; }
-  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:10px 14px; background:var(--ink); border-bottom:4px solid var(--pink); }
-  h1 { font:14px/1.4 'Press Start 2P',monospace; color:var(--yellow); margin:0 8px 0 0; text-shadow:3px 3px 0 var(--pink); }
-  .row { display:flex; gap:10px; flex:1; min-width:230px; max-width:560px; }
-  input { flex:1; min-width:0; font:inherit; font-size:24px; padding:4px 10px; background:#fff; color:var(--ink); border:4px solid #000; border-radius:0; box-shadow:4px 4px 0 var(--cyan); outline:none; }
+  header { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:8px 12px; border-bottom:4px solid var(--pink); }
+  h1 { font:13px/1.4 'Press Start 2P',monospace; color:var(--yellow); margin:0 8px 0 0; text-shadow:3px 3px 0 var(--pink); }
+  .row { display:flex; gap:10px; flex:1; min-width:220px; max-width:520px; }
+  input { flex:1; min-width:0; font:inherit; font-size:24px; padding:2px 10px; background:#fff; color:var(--ink); border:4px solid #000; border-radius:0; box-shadow:4px 4px 0 var(--cyan); outline:none; }
   input:focus { box-shadow:4px 4px 0 var(--pink); }
-  button { font:10px 'Press Start 2P',monospace; padding:10px 16px; background:var(--pink); color:#fff; border:4px solid #000; border-radius:0; box-shadow:4px 4px 0 #000; cursor:pointer; }
+  button { font:10px 'Press Start 2P',monospace; padding:9px 14px; background:var(--pink); color:#fff; border:4px solid #000; border-radius:0; box-shadow:4px 4px 0 #000; cursor:pointer; }
   button:active { transform:translate(4px,4px); box-shadow:none; }
   #status { color:var(--cyan); font-size:22px; }
-  main { position:relative; flex:1; min-height:0; }
-  #scroller { height:100%; overflow:auto; background:#000; }
-  svg { display:block; image-rendering:pixelated; }
+  #vp { position:relative; flex:1; min-height:0; overflow:hidden; background:#000; touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; }
+  #vp.grab { cursor:grabbing; }
+  svg { display:block; position:absolute; inset:0; image-rendering:pixelated; }
   svg * { shape-rendering:crispEdges; }
+  svg image { image-rendering:pixelated; }
   svg text { font-family:'Press Start 2P',monospace; font-size:8px; fill:var(--ink); text-anchor:middle; pointer-events:none; }
   .ch { cursor:pointer; } .ch:focus { outline:none; }
   .ch .b { fill:var(--ink); } .ch .f { fill:var(--cream); }
@@ -31,38 +32,41 @@
   .ch.fresh .b { animation:blink 1s steps(2) infinite; }
   .ch.sel .b { fill:var(--cyan); }
   .ch:focus-visible .b { fill:var(--pink); }
-  .ch.dig .f { animation:blink2 .3s steps(2) infinite; }
-  .busy .hop { animation:hop .4s steps(2) infinite; }
+  .ch.dig .f { animation:blink2 .25s steps(2) infinite; }
   @keyframes blink { 50% { fill:var(--pink); } }
   @keyframes blink2 { 50% { fill:var(--cyan); } }
-  @keyframes hop { 50% { transform:translateY(-8px); } }
-  @media (prefers-reduced-motion:reduce) { * { animation:none !important; } }
+  .hud { position:absolute; background:var(--ink); border:4px solid #000; box-shadow:4px 4px 0 var(--pink); color:var(--yellow); }
+  #depth { left:10px; top:10px; padding:8px 10px; font:10px 'Press Start 2P',monospace; }
+  #ctl { left:10px; bottom:12px; display:flex; gap:8px; background:none; border:0; box-shadow:none; }
+  #ctl button { padding:8px 11px; background:var(--cyan); color:var(--ink); }
+  #banner { position:absolute; top:60px; left:0; right:0; text-align:center; font:14px 'Press Start 2P',monospace; color:var(--yellow); text-shadow:3px 3px 0 var(--pink); opacity:0; pointer-events:none; }
+  #banner.show { animation:ban 1.8s steps(14) forwards; }
+  @keyframes ban { 0% { opacity:1; transform:translateY(14px); } 70% { opacity:1; } 100% { opacity:0; transform:translateY(-8px); } }
   #empty { position:absolute; inset:0; display:grid; place-items:center; margin:0; text-align:center; color:#fff; font:12px/2.2 'Press Start 2P',monospace; text-shadow:3px 3px 0 var(--ink); pointer-events:none; }
-  #panel { display:none; position:fixed; right:12px; bottom:12px; width:min(340px,calc(100% - 24px)); max-height:55%; overflow:auto; padding:14px; background:var(--cream); border:4px solid #000; box-shadow:6px 6px 0 var(--pink); }
-  #panel h2 { font:12px/1.6 'Press Start 2P',monospace; margin:0 0 6px; }
-  #p-img { display:none; width:100%; max-height:140px; object-fit:cover; image-rendering:pixelated; border:4px solid #000; margin-bottom:8px; }
-  #p-desc { color:#7a3c9e; margin:0 0 6px; }
-  #p-sum { margin:0; font-size:21px; line-height:1.15; }
-  #p-link { display:inline-block; margin-top:10px; color:#c01f78; }
+  #empty small { font-size:8px; color:var(--cyan); }
+  #panel { display:none; position:absolute; right:10px; bottom:10px; width:min(320px,calc(100% - 20px)); max-height:46%; overflow:auto; padding:12px; background:var(--cream); border:4px solid #000; box-shadow:6px 6px 0 var(--pink); cursor:default; user-select:text; }
+  #panel h2 { font:11px/1.6 'Press Start 2P',monospace; margin:0 28px 6px 0; }
+  #x { position:absolute; top:6px; right:6px; padding:4px 7px; font-size:9px; box-shadow:3px 3px 0 #000; }
+  #p-img { display:none; width:100%; max-height:120px; object-fit:cover; image-rendering:pixelated; border:4px solid #000; margin-bottom:8px; }
+  #p-desc { color:#7a3c9e; margin:0 0 4px; } #p-sum { margin:0; font-size:21px; line-height:1.12; }
+  #p-link { display:inline-block; margin-top:8px; color:#c01f78; }
+  @media (prefers-reduced-motion:reduce) { .ch, .ch * { animation:none !important; } }
 </style>
 </head>
 <body>
 <header>
   <h1>RABBIT-HOLE EXPLORER</h1>
-  <div class="row">
-    <input id="topic" placeholder="Type a topic..." autocomplete="off" aria-label="Topic">
-    <button id="go">DIG</button>
-  </div>
+  <div class="row"><input id="topic" placeholder="Type a topic..." autocomplete="off" aria-label="Topic"><button id="go">DIG</button></div>
   <span id="status" role="status"></span>
 </header>
-<main>
-  <div id="scroller"></div>
-  <p id="empty">TYPE A TOPIC<br>TO START DIGGING</p>
-  <aside id="panel">
-    <img id="p-img" alt="">
-    <h2 id="p-title"></h2>
-    <p id="p-desc"></p>
-    <p id="p-sum"></p>
+<main id="vp">
+  <div id="depth" class="hud">SURFACE</div>
+  <div id="ctl" class="hud"><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">-</button><button id="fit">FIT</button><button id="snd">SND ON</button></div>
+  <div id="banner"></div>
+  <p id="empty">TYPE A TOPIC<br>TO START DIGGING<br><small>DRAG TO PAN / SCROLL OR PINCH TO ZOOM</small></p>
+  <aside id="panel" class="hud">
+    <button id="x" aria-label="Close">X</button>
+    <img id="p-img" alt=""><h2 id="p-title"></h2><p id="p-desc"></p><p id="p-sum"></p>
     <a id="p-link" target="_blank" rel="noopener">Read the full article &gt;</a>
   </aside>
 </main>
@@ -75,67 +79,104 @@ const ANON_KEY     = "sb_publishable_SfWJaF4mb6FUyBG4vjVT5w_37jbs0DZ";
 // ===== DATA: Supabase function first, direct Wikipedia as a fallback =====
 async function wikiDirect(params) {
   const u = new URL("https://en.wikipedia.org/w/api.php");
-  u.search = new URLSearchParams({
-    action:"query", format:"json", formatversion:"2", origin:"*",
+  u.search = new URLSearchParams({ action:"query", format:"json", formatversion:"2", origin:"*",
     prop:"extracts|pageimages|description", exintro:"1", explaintext:"1", exchars:"320", exlimit:"max",
     piprop:"thumbnail", pithumbsize:"160", ...params }).toString();
   const r = await fetch(u);
   if (!r.ok) throw new Error(`Wikipedia returned ${r.status}`);
   return (await r.json()).query?.pages ?? [];
 }
-const shapeWiki = (p) => ({ title:p.title, summary:p.extract ?? "", description:p.description ?? "",
-  thumb:p.thumbnail?.source ?? null, url:"https://en.wikipedia.org/wiki/" + encodeURIComponent(p.title.replace(/ /g,"_")) });
+const shapeWiki = (p) => ({ title:p.title, summary:p.extract ?? "", description:p.description ?? "", thumb:p.thumbnail?.source ?? null,
+  url:"https://en.wikipedia.org/wiki/" + encodeURIComponent(p.title.replace(/ /g, "_")) });
 async function fetchDirect(topic) {
   const [rp] = await wikiDirect({ generator:"search", gsrsearch:topic, gsrlimit:"1" });
   if (!rp) throw new Error(`No Wikipedia article found for "${topic}".`);
   const root = shapeWiki(rp);
   const rel = (await wikiDirect({ generator:"search", gsrsearch:"morelike:" + root.title, gsrlimit:"9" }))
-    .sort((a,b) => a.index - b.index).filter((p) => p.title !== root.title).map(shapeWiki);
+    .sort((a, b) => a.index - b.index).filter((p) => p.title !== root.title).map(shapeWiki);
   return { root, related:rel, cached:false };
 }
 let backendNote = "";
 async function fetchTopic(topic) {
   let failure;
   try {
-    const r = await fetch(`${SUPABASE_URL}/functions/v1/explore`, {
-      method:"POST", headers:{ "Content-Type":"application/json", apikey:ANON_KEY }, body:JSON.stringify({ topic }) });
+    const r = await fetch(`${SUPABASE_URL}/functions/v1/explore`, { method:"POST",
+      headers:{ "Content-Type":"application/json", apikey:ANON_KEY }, body:JSON.stringify({ topic }) });
     const data = await r.json().catch(() => ({}));
     if (r.ok) { backendNote = ""; return data; }
     if (r.status === 404 && data.error) throw new Error(data.error);
     failure = `function returned ${r.status}`;
-  } catch (e) {
-    if (e instanceof TypeError) failure = "couldn't reach the Supabase function"; else throw e;
-  }
+  } catch (e) { if (e instanceof TypeError) failure = "couldn't reach the Supabase function"; else throw e; }
   console.warn("explore function failed:", failure);
   backendNote = ` (direct mode: ${failure})`;
   return fetchDirect(topic);
 }
+
+// ===== SOUND (synthesized, no files) =====
+let ac, muted = false;
+const A = () => { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (ac && ac.state === "suspended") ac.resume(); return ac; };
+function tone(f, d, type = "square", v = .04, up = 1, when = 0) {
+  const c = A(); if (!c || muted) return;
+  const t = c.currentTime + when, o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (up !== 1) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * up), t + d);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + d + .02);
+}
+function noise(d, v = .07, f = 600) {
+  const c = A(); if (!c || muted) return;
+  const b = c.createBuffer(1, Math.floor(c.sampleRate * d), c.sampleRate), a = b.getChannelData(0);
+  for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / a.length);
+  const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
+  s.buffer = b; fl.type = "bandpass"; fl.frequency.value = f; g.gain.value = v; s.connect(fl); fl.connect(g); g.connect(c.destination); s.start();
+}
+const NOTE = [0, 2, 4, 7, 9, 12, 14, 16, 19];
+const sfx = {
+  hop: () => tone(300, .09, "square", .035, 1.8),
+  dig: () => { noise(.16, .08, 500 + Math.random() * 400); tone(120, .12, "sawtooth", .03, .5); },
+  pop: (i) => tone(392 * Math.pow(2, NOTE[i % 9] / 12), .1, "square", .035, 1.25, i * .055),
+  deep: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .14, "square", .045, 1, i * .09)),
+  err: () => tone(160, .25, "sawtooth", .05, .5),
+};
 
 // ===== PIXEL WORLD =====
 const $ = (id) => document.getElementById(id);
 const NS = "http://www.w3.org/2000/svg";
 const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
 const R = (p, x, y, w, h, f, o) => el("rect", { x, y, width:w, height:h, fill:f, ...(o ? { "fill-opacity":o } : {}) }, p);
-const sn = (v) => Math.round(v / 4) * 4;
+const sn = (v) => Math.round(v / 4) * 4, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rng = (s) => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-
-const CW = 136, CH = 56, SLOT = 156, ROW = 110, TOP = 190, SURF = 120, MARGIN = 80;
+const CW = 136, CH = 56, SLOT = 156, ROW = 130, TOP = 190, SURF = 120, MARGIN = 80;
 const BANDS = ["#ff9a3c","#ff5a8f","#b04dff","#4d6bff","#13c4b0","#ffd23c","#ff6b3c","#7d4dff"];
-const sc = $("scroller"), svg = el("svg", {}); sc.appendChild(svg);
-const strata = el("g", {}, svg), sky = el("g", {}, svg), tunO = el("g", {}, svg), tunI = el("g", {}, svg);
-const bunnyG = el("g", {}, svg), chL = el("g", {}, svg);
-const shaftO = el("path", { fill:"none", stroke:"#ffe08a", "stroke-width":20 }, tunO);
-const shaftI = el("path", { fill:"none", stroke:"#1b0a33", "stroke-width":12 }, tunI);
 
-// the rabbit, as a 12x14 bitmap drawn at 6px per pixel
-(() => {
-  const rows = ["..ww....ww..","..wp....pw..","..wp....pw..","..wp....pw..","..ww....ww..","...wwwwww...","..wwwwwwww..",
-    "..wkwwwwkw..","..wwwppwww..","...wwwwww...","..wwwwwwww..",".wwwwwwwwww.",".wwwwwwwwww.",".ww..ww..ww."];
-  const pal = { w:"#fff", p:"#ff8fc1", k:"#120826" }, hop = el("g", { class:"hop" }, bunnyG);
-  rows.forEach((row, y) => [...row].forEach((c, x) => { if (pal[c]) R(hop, x * 6, y * 6, 6, 6, pal[c]); }));
-})();
+const vp = $("vp"), svg = el("svg", { width:"100%", height:"100%" }); vp.insertBefore(svg, vp.firstChild);
+const camG = el("g", {}, svg), strata = el("g", {}, camG), sky = el("g", {}, camG), tunO = el("g", {}, camG), tunI = el("g", {}, camG);
+const chL = el("g", {}, camG), rabG = el("g", {}, camG), fx = el("g", {}, camG);
+const shaftO = el("path", { fill:"none", stroke:"#ffe08a", "stroke-width":20 }, tunO), shaftI = el("path", { fill:"none", stroke:"#1b0a33", "stroke-width":12 }, tunI);
 
-let W = 0, H = 0, root = null, all = [], byId = new Map(), maxD = 0, raf = 0, sel = null;
+// ---- the rabbit: a 32x32 sprite (left half drawn, mirrored), baked into frames ----
+const HALF = ["......oooo......",".....owwwwo.....",".....owppwo.....",".....opppwo.....",".....opppwo.....",".....opppwo.....",".....opppwo.....",".....opppwo.....",
+  ".....owppwo.....",".....owwwwo.....","....oowwwwoooooo","...owwwwwwwwwwww","..owwwwwwwwwwwww","..owwwwwwwwwwwww","..owwkkwwwwwwwww","..owwkewwwwwwwww",
+  "..owwkkwwwwwwwww","..owwppwwwwwwwpp","..owwwwwwwwwwwwo","...owwwwwwwwoooo",".....oowwwwwwwww","....owwwwwwwwwww","...ogwwwwwwwwwww","...ogwwwwwwwwwww",
+  "..ogwwwwwwwwwwww","..ogwwwwwwwwwwww","..ogwwwwwwwwwwwo","..ogwwwwwwwwwwwo","..ogwwwwwwwwwwwo",".ooogwwwwwwwwwwo",".oppppwwwwwwwwoo",".ooooooooooooooo"];
+const PAL = { o:"#120826", w:"#ffffff", g:"#d6ccff", p:"#ff8fc1", k:"#120826", e:"#8ff3ff" };
+const G0 = HALF.map((r) => [...(r + [...r].reverse().join(""))]);
+const EMPTY = () => Array(32).fill(".");
+const shiftY = (g, d) => g.map((_, y) => g[y - d] ? [...g[y - d]] : EMPTY());
+const bake = (g) => { const c = document.createElement("canvas"); c.width = c.height = 32; const x = c.getContext("2d");
+  g.forEach((r, y) => r.forEach((ch, i) => { if (ch !== ".") { x.fillStyle = PAL[ch]; x.fillRect(i, y, 1, 1); } })); return c.toDataURL(); };
+const squint = (g) => g.map((r, y) => r.map((c) => (y === 14 || y === 16) && (c === "k" || c === "e") ? "w" : (y === 15 && c === "e" ? "k" : c)));
+const FR = {
+  base: bake(G0),
+  breathe: bake(G0.map((r, y) => y > 0 && y < 20 ? [...G0[y - 1]] : y === 0 ? EMPTY() : [...r])),
+  blink: bake(squint(G0)),
+  twitch: bake(G0.map((r, y) => y < 10 ? [...r.slice(0, 16), ".", ...r.slice(16, 31)] : [...r])),
+  dig0: bake(shiftY(G0, 2)), dig1: bake(squint(shiftY(G0, -1))),
+};
+const rabImg = el("image", { width:64, height:64 }, rabG); let curFrame = "";
+const setFrame = (f) => { if (f !== curFrame) { curFrame = f; rabImg.setAttribute("href", FR[f]); } };
+
+let W = 0, H = 0, root = null, all = [], byId = new Map(), maxD = 0, sel = null, best = 0, digging = 0, lastDig = 0, shake = 0;
+const rab = { x:0, y:SURF, tgt:null, lift:0 }, parts = [], cam = { x:0, y:0, k:1 }, tc = { x:0, y:0, k:1 };
 
 function layout() {
   let slot = 0; maxD = 0;
@@ -145,57 +186,136 @@ function layout() {
     else { n.children.forEach(walk); n.tx = (n.children[0].tx + n.children[n.children.length - 1].tx) / 2; }
     n.ty = TOP + n.depth * ROW;
   })(root);
-  W = Math.max(sc.clientWidth, slot * SLOT + 2 * MARGIN);
-  H = Math.max(sc.clientHeight, TOP + (maxD + 1) * ROW + 140);
-  svg.setAttribute("width", W); svg.setAttribute("height", H);
+  W = Math.max(vp.clientWidth, slot * SLOT + 2 * MARGIN);
+  H = TOP + (maxD + 1) * ROW + 140;
   paintWorld();
 }
-
 function paintWorld() {
   strata.replaceChildren(); sky.replaceChildren();
-  const bands = Math.ceil((H - (TOP - 54)) / ROW);
+  const bands = Math.ceil((H + 900 - (TOP - 54)) / ROW);
   for (let k = 0; k < bands; k++) {
     const y = TOP - 54 + k * ROW, r = rng(k + 7);
-    R(strata, 0, y, W, ROW, BANDS[k % BANDS.length]);
-    if (k) R(strata, 0, y, W, ROW, "#000", Math.min(.45, k * .06));
-    for (let i = 0; i < 700; i++) {                       // speckles and gems, stable as the world widens
-      const x = Math.floor(r() * 4000) * 4, yy = y + Math.floor(r() * ROW / 4) * 4, t = r();
-      if (x >= W) continue;
-      if (t < .05) R(strata, x, yy, 8, 8, t < .025 ? "#fff35c" : "#2ff3e0");
-      else R(strata, x, yy, t < .5 ? 4 : 8, 4, t < .75 ? "#fff" : "#000", .22);
+    R(strata, -20000, y, W + 40000, ROW, BANDS[k % 8]);
+    if (k) R(strata, -20000, y, W + 40000, ROW, "#000", Math.min(.45, k * .06));
+    for (let i = 0; i < 800; i++) {
+      const x = Math.floor(r() * 5000) * 4 - 4000, yy = y + Math.floor(r() * ROW / 4) * 4, t = r();
+      if (x < -1600 || x > W + 1600) continue;
+      if (t < .05) R(strata, x, yy, 8, 8, t < .025 ? "#fff35c" : "#2ff3e0"); else R(strata, x, yy, t < .5 ? 4 : 8, 4, t < .75 ? "#fff" : "#000", .22);
     }
   }
-  R(sky, 0, 0, W, SURF, "#3ad0ff"); R(sky, 0, SURF - 40, W, 40, "#7be3ff");
+  R(sky, -20000, -3000, W + 40000, 3000 + SURF, "#3ad0ff"); R(sky, -20000, SURF - 40, W + 40000, 40, "#7be3ff");
   R(sky, 60, 24, 48, 48, "#fff35c"); R(sky, 48, 36, 72, 24, "#fff35c"); R(sky, 72, 12, 24, 72, "#fff35c");
-  for (let x = 300; x < W; x += 620) { R(sky, x, 28, 96, 16, "#fff"); R(sky, x + 16, 16, 56, 16, "#fff"); R(sky, x + 32, 60, 120, 16, "#fff"); }
-  R(sky, 0, SURF, W, 16, "#3ddc4a"); R(sky, 0, SURF, W, 4, "#1fa83a");
-  for (let x = 8; x < W; x += 28) R(sky, x, SURF - 4 - ((x / 28 | 0) % 3) * 4, 4, 8, "#3ddc4a");
+  for (let x = -1500; x < W + 1600; x += 620) { R(sky, x, 28, 96, 16, "#fff"); R(sky, x + 16, 16, 56, 16, "#fff"); R(sky, x + 32, 60, 120, 16, "#fff"); }
+  R(sky, -20000, SURF, W + 40000, 16, "#3ddc4a"); R(sky, -20000, SURF, W + 40000, 4, "#1fa83a");
+  for (let x = -1600; x < W + 1600; x += 28) R(sky, x, SURF - 4 - ((Math.abs(x) / 28 | 0) % 3) * 4, 4, 8, "#3ddc4a");
 }
 
-function draw() {
-  const rx = root ? root.x : W / 2;
-  bunnyG.setAttribute("transform", `translate(${sn(rx + 32)},${SURF - 84})`);
+function drawNodes() {
   const sd = root ? `M${sn(root.x)} ${SURF}V${sn(root.y)}` : "";
   shaftO.setAttribute("d", sd); shaftI.setAttribute("d", sd);
   for (const n of all) {
-    n.g.setAttribute("transform", `translate(${sn(n.x)},${sn(n.y)})`);
+    n.g.setAttribute("transform", `translate(${sn(n.x)},${sn(n.y)}) scale(${Math.round(n.s * 8) / 8})`);
     if (n.parent) {
-      const p = n.parent, x1 = sn(p.x), y1 = sn(p.y) + CH, x2 = sn(n.x), y2 = sn(n.y), m = sn((y1 + y2) / 2);
-      const d = `M${x1} ${y1}V${m}H${x2}V${y2}`;
+      const p = n.parent, x1 = sn(p.x), y1 = sn(p.y) + CH, x2 = sn(n.x), y2 = sn(n.y), m = sn((y1 + y2) / 2), d = `M${x1} ${y1}V${m}H${x2}V${y2}`;
       n.po.setAttribute("d", d); n.pi.setAttribute("d", d);
     }
   }
 }
-function tick() {                                           // chambers glide to their spot in chunky 4px steps
-  let moving = false;
+function burst(x, y, n = 10, spd = 3, cols = ["#6b3a1e", "#ff9a3c", "#fff35c", "#ff5a8f", "#2ff3e0"]) {
+  for (let i = 0; i < n && parts.length < 140; i++)
+    parts.push({ x, y, vx:(Math.random() - .5) * spd * 2, vy:-Math.random() * spd - 1, life:26 + Math.random() * 22, r:R(fx, 0, 0, 4, 4, cols[Math.random() * cols.length | 0]) });
+}
+function loop(t) {
+  let dirty = false;
   for (const n of all) {
     const dx = n.tx - n.x, dy = n.ty - n.y;
-    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) { n.x += dx * .2; n.y += dy * .2; moving = true; } else { n.x = n.tx; n.y = n.ty; }
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) { n.x += dx * .2; n.y += dy * .2; dirty = true; } else if (n.x !== n.tx || n.y !== n.ty) { n.x = n.tx; n.y = n.ty; dirty = true; }
+    if (n.s < 1) { n.s = Math.min(1, n.s + .07); dirty = true; }
   }
-  draw(); raf = moving ? requestAnimationFrame(tick) : 0;
+  if (dirty) drawNodes();
+  // rabbit: hops toward the selected chamber, digs while a fetch is running, idles otherwise
+  const tg = rab.tgt ? { x:rab.tgt.x - 44, y:rab.tgt.y } : { x:(root ? root.x : W / 2) + 70, y:SURF };
+  const dx = tg.x - rab.x, dy = tg.y - rab.y, dist = Math.hypot(dx, dy), moving = dist > 6;
+  rab.x += dx * .16; rab.y += dy * .16; rab.lift = moving ? Math.min(44, dist * .35) : (t % 9000 < 240 ? 10 : 0);
+  let jx = 0;
+  if (digging && !moving) { setFrame((t / 90 | 0) % 2 ? "dig0" : "dig1"); jx = ((t / 55 | 0) % 2) * 4 - 2; }
+  else setFrame(moving ? "base" : t % 3300 < 140 ? "blink" : t % 7000 < 260 ? "twitch" : (t / 650 | 0) % 2 ? "breathe" : "base");
+  rabG.setAttribute("transform", `translate(${sn(rab.x) - 32 + jx},${sn(rab.y) - 64 - sn(rab.lift)})`);
+  if (digging && !moving) {
+    if (t - lastDig > 240) { lastDig = t; sfx.dig(); }
+    if ((t / 16 | 0) % 4 === 0) burst(rab.x + (Math.random() < .5 ? -22 : 22), rab.y - 6, 1, 2.2, ["#6b3a1e", "#ff9a3c", "#ff5a8f"]);
+  }
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.vy += .22; p.x += p.vx; p.y += p.vy; p.life--;
+    if (p.life <= 0) { p.r.remove(); parts.splice(i, 1); continue; }
+    p.r.setAttribute("x", sn(p.x)); p.r.setAttribute("y", sn(p.y)); p.r.setAttribute("fill-opacity", Math.min(1, p.life / 14));
+  }
+  // camera glides to its target; shake adds a little kick after a dig
+  for (const k of ["x", "y", "k"]) cam[k] += (tc[k] - cam[k]) * .16;
+  shake = shake > .5 ? shake * .85 : 0;
+  const ox = shake ? Math.round((Math.random() - .5) * shake * 2) : 0, oy = shake ? Math.round((Math.random() - .5) * shake * 2) : 0;
+  camG.setAttribute("transform", `translate(${Math.round(cam.x) + ox},${Math.round(cam.y) + oy}) scale(${cam.k})`);
+  requestAnimationFrame(loop);
 }
-const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
 
+// ---- navigation: drag to pan, wheel/pinch/buttons to zoom, camera auto-frames each dig ----
+function clampT() {
+  const vw = vp.clientWidth, vh = vp.clientHeight;
+  const cx = clamp((vw / 2 - tc.x) / tc.k, -300, W + 300), cy = clamp((vh / 2 - tc.y) / tc.k, -100, H + 300);
+  tc.x = vw / 2 - cx * tc.k; tc.y = vh / 2 - cy * tc.k;
+}
+function zoomAt(px, py, f) {
+  const k = clamp(tc.k * f, .15, 3), wx = (px - tc.x) / tc.k, wy = (py - tc.y) / tc.k;
+  tc.k = k; tc.x = px - wx * k; tc.y = py - wy * k; clampT();
+}
+function frameBox(x0, y0, x1, y1, maxK = 1.4, pad = 50) {
+  const vw = vp.clientWidth, vh = vp.clientHeight, k = clamp(Math.min(vw / (x1 - x0 + 2 * pad), vh / (y1 - y0 + 2 * pad)), .15, maxK);
+  tc.k = k; tc.x = vw / 2 - (x0 + x1) / 2 * k; tc.y = vh / 2 - (y0 + y1) / 2 * k; clampT();
+}
+function frameNode(n) {
+  const g = [n, ...n.children], xs = g.map((c) => c.tx);
+  frameBox(Math.min(...xs) - CW / 2, n.ty - 100, Math.max(...xs) + CW / 2, Math.max(...g.map((c) => c.ty)) + CH);
+}
+function fit() {
+  if (!all.length) { tc.k = 1; tc.x = tc.y = 0; return; }
+  frameBox(Math.min(...all.map((n) => n.tx)) - CW / 2, 0, Math.max(...all.map((n) => n.tx)) + CW / 2, Math.max(...all.map((n) => n.ty)) + CH + 30, 1.2, 30);
+}
+const ptrs = new Map(); let moved = 0, downT = null, pinchD = 0;
+const rel = (e) => { const r = vp.getBoundingClientRect(); return { x:e.clientX - r.left, y:e.clientY - r.top }; };
+vp.addEventListener("pointerdown", (e) => {
+  A(); if (e.target.closest("button,aside,a")) return;
+  ptrs.set(e.pointerId, rel(e)); downT = e.target; if (ptrs.size === 1) moved = 0;
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinchD = Math.hypot(a.x - b.x, a.y - b.y); moved = 99; }
+  vp.classList.add("grab");
+});
+addEventListener("pointermove", (e) => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  const q = rel(e), dx = q.x - p.x, dy = q.y - p.y; p.x = q.x; p.y = q.y;
+  if (ptrs.size === 1) { moved += Math.abs(dx) + Math.abs(dy); if (moved > 8) { tc.x += dx; tc.y += dy; clampT(); cam.x = tc.x; cam.y = tc.y; } }
+  else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinchD) zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinchD); pinchD = d; }
+});
+const endPtr = (e) => {
+  if (!ptrs.delete(e.pointerId)) return;
+  if (ptrs.size < 2) pinchD = 0;
+  if (!ptrs.size) { vp.classList.remove("grab"); const c = downT && downT.closest && downT.closest(".ch"); if (moved <= 8 && c && c.__n) open(c.__n); }
+};
+addEventListener("pointerup", endPtr); addEventListener("pointercancel", endPtr);
+vp.addEventListener("wheel", (e) => { if (e.target.closest("aside")) return; e.preventDefault(); const q = rel(e); zoomAt(q.x, q.y, Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015))); }, { passive:false });
+addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  const s = 80, m = { ArrowLeft:[s, 0], ArrowRight:[-s, 0], ArrowUp:[0, s], ArrowDown:[0, -s] }[e.key];
+  if (m) { e.preventDefault(); tc.x += m[0]; tc.y += m[1]; clampT(); }
+  else if (e.key === "+" || e.key === "=") zoomAt(vp.clientWidth / 2, vp.clientHeight / 2, 1.3);
+  else if (e.key === "-") zoomAt(vp.clientWidth / 2, vp.clientHeight / 2, 1 / 1.3);
+  else if (e.key === "0" || e.key === "f") fit();
+});
+$("zi").onclick = () => zoomAt(vp.clientWidth / 2, vp.clientHeight / 2, 1.4);
+$("zo").onclick = () => zoomAt(vp.clientWidth / 2, vp.clientHeight / 2, 1 / 1.4);
+$("fit").onclick = fit;
+$("snd").onclick = () => { muted = !muted; $("snd").textContent = muted ? "SND OFF" : "SND ON"; if (!muted) sfx.hop(); };
+$("x").onclick = () => { $("panel").style.display = "none"; };
+
+// ---- chambers ----
 function wrap(t, n = 13) {
   const lines = []; let cur = "";
   for (const w of t.split(" ")) { const c = cur ? cur + " " + w : w; if (c.length <= n) cur = c; else { if (cur) lines.push(cur); cur = w; } }
@@ -204,74 +324,63 @@ function wrap(t, n = 13) {
   if (lines.length > 2) out[1] = out[1].slice(0, n - 1) + ".";
   return out;
 }
-
 function makeNode(info, parent) {
-  const n = { id:info.title, ...info, parent, depth:parent ? parent.depth + 1 : 0, children:[], expanded:false,
+  const n = { id:info.title, ...info, parent, depth:parent ? parent.depth + 1 : 0, children:[], expanded:false, s:parent ? .2 : 1,
     x:parent ? parent.x : W / 2, y:parent ? parent.y : SURF };
   n.tx = n.x; n.ty = n.y;
   if (parent) {
-    n.po = el("path", { fill:"none", stroke:"#ffe08a", "stroke-width":20 }, tunO);
-    n.pi = el("path", { fill:"none", stroke:"#1b0a33", "stroke-width":12 }, tunI);
+    n.po = el("path", { fill:"none", stroke:"#ffe08a", "stroke-width":20 }, tunO); n.pi = el("path", { fill:"none", stroke:"#1b0a33", "stroke-width":12 }, tunI);
     parent.children.push(n);
   }
-  const g = n.g = el("g", { class:"ch fresh", tabindex:0, role:"button", "aria-label":n.title }, chL);
-  el("rect", { class:"b", x:-CW / 2, y:0, width:CW, height:CH }, g);
-  el("rect", { class:"f", x:-CW / 2 + 4, y:4, width:CW - 8, height:CH - 8 }, g);
+  const g = n.g = el("g", { class:"ch fresh", tabindex:0, role:"button", "aria-label":n.title }, chL); g.__n = n;
+  el("rect", { class:"b", x:-CW / 2, y:0, width:CW, height:CH }, g); el("rect", { class:"f", x:-CW / 2 + 4, y:4, width:CW - 8, height:CH - 8 }, g);
   R(g, -CW / 2 + 4, 4, CW - 8, 4, "#fff", .6);
   const lines = wrap(n.title);
   lines.forEach((t, i) => { const e = el("text", { x:0, y:(lines.length === 1 ? 34 : 28) + i * 14 }, g); e.textContent = t; });
-  g.addEventListener("click", () => open(n));
   g.addEventListener("keydown", (e) => { if (e.key === "Enter") open(n); });
   all.push(n); byId.set(n.id, n);
   return n;
 }
-
 function select(n) {
   if (sel) sel.g.classList.remove("sel");
-  sel = n; n.g.classList.add("sel");
-  $("panel").style.display = "block";
-  $("p-title").textContent = n.title; $("p-desc").textContent = n.description; $("p-sum").textContent = n.summary;
-  $("p-link").href = n.url;
-  const img = $("p-img");
-  if (n.thumb) { img.src = n.thumb; img.style.display = "block"; } else img.style.display = "none";
+  sel = n; n.g.classList.add("sel"); $("depth").textContent = n.depth ? `DEPTH ${n.depth * 10} FT` : "ENTRANCE";
+  $("panel").style.display = "block"; $("p-title").textContent = n.title; $("p-desc").textContent = n.description; $("p-sum").textContent = n.summary; $("p-link").href = n.url;
+  const img = $("p-img"); if (n.thumb) { img.src = n.thumb; img.style.display = "block"; } else img.style.display = "none";
 }
-
+function banner(msg) { const b = $("banner"); b.textContent = msg; b.classList.remove("show"); void b.offsetWidth; b.classList.add("show"); }
 function expand(n, data) {
   n.expanded = true; n.g.classList.remove("fresh");
-  for (const r of data.related) if (!byId.has(r.title)) makeNode(r, n);
-  layout(); kick();
-  sc.scrollTo({ left:Math.max(0, n.tx - sc.clientWidth / 2), top:Math.max(0, n.ty - sc.clientHeight * .3), behavior:"smooth" });
+  let i = 0; for (const r of data.related) if (!byId.has(r.title)) { makeNode(r, n); sfx.pop(i++); }
+  layout(); frameNode(n);
+  burst(n.tx, n.ty + CH / 2, 22, 4); shake = 7;
+  if (n.depth + 1 > best && n.children.length) { best = n.depth + 1; if (best > 1) { sfx.deep(); banner(`NEW DEPTH: ${best * 10} FT`); } }
 }
-
 async function open(n) {
   select(n);
-  if (n.expanded || n.busy) return;
-  n.busy = true; n.g.classList.add("dig"); svg.classList.add("busy"); setStatus("DIGGING...");
-  try { expand(n, await fetchTopic(n.title)); setStatus(`${all.length} CHAMBERS${backendNote}`); }
-  catch (e) { setStatus(e.message, true); }
-  finally { n.busy = false; n.g.classList.remove("dig"); svg.classList.remove("busy"); }
+  const far = !rab.tgt || Math.hypot(n.x - 44 - rab.x, n.y - rab.y) > 20; rab.tgt = n; if (far) sfx.hop();
+  if (n.expanded) { tc.x = vp.clientWidth / 2 - n.tx * tc.k; tc.y = vp.clientHeight * .4 - n.ty * tc.k; clampT(); return; }
+  if (n.busy) return;
+  n.busy = true; n.g.classList.add("dig"); digging++; setStatus("DIGGING...");
+  try { const [data] = await Promise.all([fetchTopic(n.title), sleep(650)]); expand(n, data); setStatus(`${all.length} CHAMBERS${backendNote}`); }
+  catch (e) { sfx.err(); setStatus(e.message, true); }
+  finally { n.busy = false; digging--; n.g.classList.remove("dig"); }
 }
-
 async function start(topic) {
   topic = topic.trim(); if (!topic) return;
-  setStatus("SEARCHING..."); svg.classList.add("busy");
+  setStatus("SEARCHING...");
   try {
     const data = await fetchTopic(topic);
     chL.replaceChildren(); tunO.replaceChildren(); tunI.replaceChildren(); tunO.appendChild(shaftO); tunI.appendChild(shaftI);
-    all = []; byId.clear(); sel = null; root = null;
-    root = makeNode(data.root, null);
-    $("empty").style.display = "none";
-    expand(root, data); select(root);
-    setStatus(`${all.length} CHAMBERS${backendNote}`);
-  } catch (e) { setStatus(e.message, true); }
-  finally { svg.classList.remove("busy"); }
+    parts.forEach((p) => p.r.remove()); parts.length = 0; all = []; byId.clear(); sel = null; root = null; best = 0;
+    root = makeNode(data.root, null); rab.tgt = root; $("empty").style.display = "none";
+    expand(root, data); select(root); setStatus(`${all.length} CHAMBERS${backendNote}`);
+  } catch (e) { sfx.err(); setStatus(e.message, true); }
 }
 function setStatus(msg, err = false) { const s = $("status"); s.textContent = msg; s.style.color = err ? "#ff6b6b" : "var(--cyan)"; }
-
-$("go").addEventListener("click", () => start($("topic").value));
-$("topic").addEventListener("keydown", (e) => { if (e.key === "Enter") start(e.target.value); });
-addEventListener("resize", () => { layout(); draw(); });
-layout(); draw();
+$("go").addEventListener("click", () => { A(); start($("topic").value); });
+$("topic").addEventListener("keydown", (e) => { if (e.key === "Enter") { A(); start(e.target.value); } });
+addEventListener("resize", () => { layout(); });
+layout(); rab.x = W / 2 + 70; setFrame("base"); requestAnimationFrame(loop);
 </script>
 </body>
 </html>
