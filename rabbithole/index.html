@@ -412,7 +412,7 @@ async function start(topic) {
     expand(root, data); select(root); setStatus(`${all.length} CHAMBERS${backendNote}`);
   } catch (e) { sfx.err(); setStatus(e.message, true); }
 }
-function setStatus(msg, err = false) { const s = $("status"); s.textContent = msg; s.style.color = err ? "#ff6b6b" : "var(--cyan)"; }
+function setStatus(msg, err = false) { const s = $("status"); s.textContent = err ? msg : ""; s.style.color = "#ff6b6b"; }   // only errors are shown
 $("go").addEventListener("click", () => { A(); start($("topic").value); });
 $("topic").addEventListener("keydown", (e) => { if (e.key === "Enter") { A(); start(e.target.value); } });
 addEventListener("resize", () => { layout(); });
